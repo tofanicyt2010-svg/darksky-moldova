@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DarkSky Moldova — Light Pollution Monitoring &amp; Energy-Saving Platform</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #080c14;
+      color: #e5e7eb;
+      margin: 0;
+    }
+    .panel {
+      background: rgba(13, 19, 31, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 1rem;
+    }
+    .subtle-box {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 0.75rem;
+    }
+    .leaflet-container {
+      background: #05080f;
+      font-family: 'Inter', sans-serif;
+      cursor: crosshair;
+    }
+    .leaflet-popup-content-wrapper {
+      background: #0d131f;
+      color: #e5e7eb;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 0.75rem;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+    }
+    .leaflet-popup-tip {
+      background: #0d131f;
+    }
+    .leaflet-bar a {
+      background: rgba(13, 19, 31, 0.92) !important;
+      color: #cbd5e1 !important;
+      border-color: rgba(255, 255, 255, 0.1) !important;
+    }
+    .leaflet-bar a:hover {
+      background: #1e293b !important;
+      color: #ffffff !important;
+    }
+    .city-label {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      color: rgba(248, 250, 252, 0.88);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.85);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: color 0.15s ease, transform 0.15s ease;
+    }
+    .city-label:hover, .city-label.selected {
+      color: #fde68a;
+      font-weight: 600;
+    }
+    .city-label.reserve {
+      color: rgba(165, 243, 252, 0.82);
+      font-size: 10px;
+      font-style: italic;
+    }
+    .tab-btn {
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: rgba(255, 255, 255, 0.09);
+      color: #ffffff;
+    }
+    .pill-btn.active {
+      background: #f59e0b;
+      color: #090d16;
+      border-color: #f59e0b;
+      font-weight: 600;
+    }
+    .region-btn.active {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    input[type="range"] {
+      accent-color: #f59e0b;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .gradient-bar {
+      background: linear-gradient(90deg,
+        rgba(30, 58, 138, 0.6) 0%,
+        rgba(14, 116, 144, 0.75) 22%,
+        rgba(16, 185, 129, 0.75) 38%,
+        rgba(245, 158, 11, 0.88) 58%,
+        rgba(249, 115, 22, 0.92) 76%,
+        rgba(244, 63, 94, 0.94) 90%,
+        rgba(254, 240, 138, 0.98) 100%);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-amber-500/25 selection:text-amber-100">
+
+  <!-- Minimal Header -->
+  <header class="sticky top-0 z-30 border-b border-white/[0.06] bg-[#080c14]/90 backdrop-blur-md">
+    <div class="mx-auto max-w-7xl px-4 py-3 sm:px-6">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] border border-white/[0.1]">
+            <svg class="h-4 w-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+          </div>
+          <div class="flex items-baseline gap-2.5 min-w-0">
+            <h1 class="text-base font-semibold tracking-tight text-white sm:text-lg">DarkSky Moldova</h1>
+            <span class="hidden text-xs text-slate-500 sm:inline">Mold SEF 2027 · Cat. III IT</span>
+          </div>
+        </div>
+
+        <nav id="mainNav" class="flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="Main sections">
+          <button type="button" data-tab="map" class="tab-btn active shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 sm:text-[13px]">Map</button>
+          <button type="button" data-tab="calculator" class="tab-btn shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 sm:text-[13px]">Calculator</button>
+          <button type="button" data-tab="rankings" class="tab-btn shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 sm:text-[13px]">Rankings</button>
+          <button type="button" data-tab="recommendations" class="tab-btn shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 sm:text-[13px]">Policy</button>
+          <button type="button" data-tab="observe" class="tab-btn shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 sm:text-[13px]">Log Sky</button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-5 sm:px-6 space-y-5">
+
+    <!-- Subtle Transparency Note -->
+    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1">
+      <div class="flex items-center gap-2">
+        <span class="h-1.5 w-1.5 rounded-full bg-amber-400/80"></span>
+        <span>Continuous gradient zones show <em>modeled satellite estimates</em> (NASA VIIRS framework). Field calibration with smartphone / ESP32 sensors is scheduled for Phase 2.</span>
+      </div>
+      <span class="text-slate-500">Nikita Tofan · XI Cl.</span>
+    </div>
+
+    <!-- TAB 1: MAP -->
+    <section id="tab-map" class="tab-panel space-y-4">
+      <!-- Minimal KPI Row -->
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div class="panel p-4">
+          <div class="text-[11px] text-slate-400">Monitored Zones</div>
+          <div class="mt-1 flex items-baseline gap-2">
+            <span id="kpiSiteCount" class="text-2xl font-semibold tracking-tight text-white">18</span>
+            <span id="kpiObsCount" class="text-[11px] text-cyan-300/90">+0 logs</span>
+          </div>
+        </div>
+        <div class="panel p-4">
+          <div class="text-[11px] text-slate-400">Mean Radiance (<span id="kpiYearLabel">2025</span>)</div>
+          <div class="mt-1 flex items-baseline gap-1.5">
+            <span id="kpiAvgRad" class="text-2xl font-semibold tracking-tight text-amber-300">--</span>
+            <span class="text-[11px] text-slate-500">nW/cm²·sr</span>
+          </div>
+        </div>
+        <div class="panel p-4">
+          <div class="text-[11px] text-slate-400">Average Bortle Class</div>
+          <div class="mt-1 flex items-baseline gap-1.5">
+            <span id="kpiAvgBortle" class="text-2xl font-semibold tracking-tight text-white">--</span>
+            <span class="text-[11px] text-slate-500">/ 9</span>
+          </div>
+        </div>
+        <div class="panel p-4">
+          <div class="text-[11px] text-slate-400">Est. Annual Savings</div>
+          <div class="mt-1 flex items-baseline gap-1.5">
+            <span id="kpiTotalSaveMdl" class="text-2xl font-semibold tracking-tight text-emerald-300">--</span>
+            <span class="text-[11px] text-slate-500">M MDL/yr</span>
+          </div>
+          <div id="kpiTotalSaveSub" class="sr-only">Across modeled municipal sample</div>
+        </div>
+      </div>
+
+      <!-- Map Controls -->
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between px-1">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-year="2015" class="pill-btn rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300 hover:border-white/25">2015</button>
+          <button type="button" data-year="2020" class="pill-btn rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300 hover:border-white/25">2020</button>
+          <button type="button" data-year="2025" class="pill-btn active rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">2025</button>
+          <span class="mx-1.5 hidden h-3.5 w-px bg-white/10 sm:inline-block"></span>
+          <button type="button" data-region="all" class="region-btn active rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">All Moldova</button>
+          <button type="button" data-region="gagauzia" class="region-btn rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">UTA Găgăuzia</button>
+          <button type="button" data-region="reserves" class="region-btn rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">Dark Reserves</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+          <label class="flex cursor-pointer items-center gap-1.5 hover:text-slate-200">
+            <input id="toggleHalos" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 accent-amber-400" />
+            <span>Gradient Zones</span>
+          </label>
+          <label class="flex cursor-pointer items-center gap-1.5 hover:text-slate-200">
+            <input id="toggleLabels" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 accent-amber-400" />
+            <span>Labels</span>
+          </label>
+          <label class="flex cursor-pointer items-center gap-1.5 hover:text-slate-200">
+            <input id="toggleUserPins" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 accent-cyan-400" />
+            <span>Logs</span>
+          </label>
+          <select id="basemapSelect" class="rounded-full border border-white/10 bg-[#0d131f] px-3 py-1 text-xs text-slate-300 focus:border-white/30 focus:outline-none">
+            <option value="dark">Dark Map</option>
+            <option value="satellite">Satellite</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Map + Inspector -->
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div class="lg:col-span-8 panel overflow-hidden flex flex-col">
+          <div class="relative">
+            <div id="map" style="height: 490px; width: 100%;" class="z-10"></div>
+            <div id="pickModeBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[450] rounded-full border border-cyan-400/50 bg-[#080c14]/90 px-4 py-1.5 text-xs font-medium text-cyan-200 backdrop-blur">
+              Click any point on the map to pick coordinates
+            </div>
+          </div>
+
+          <!-- Smooth Continuous Gradient Legend -->
+          <div class="border-t border-white/[0.06] px-4 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex items-center gap-3 w-full sm:w-auto sm:min-w-[280px]">
+              <span class="text-[10px] uppercase tracking-wider text-indigo-300 shrink-0">Dark · B2</span>
+              <div class="gradient-bar h-2 flex-1 rounded-full"></div>
+              <span class="text-[10px] uppercase tracking-wider text-amber-200 shrink-0">Urban · B8</span>
+            </div>
+            <span class="text-[11px] text-slate-500">Click anywhere on the map to sample the local radiance zone</span>
+          </div>
+        </div>
+
+        <!-- Minimal Inspector -->
+        <div class="lg:col-span-4 space-y-4">
+          <div id="siteInspector" class="panel p-5 space-y-4">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div id="inspRegion" class="text-[11px] text-slate-400">UTA Găgăuzia</div>
+                <h2 id="inspName" class="mt-0.5 text-lg font-semibold text-white">Ceadîr-Lunga</h2>
+              </div>
+              <span id="inspBortleBadge" class="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">Bortle --</span>
+            </div>
+
+            <p id="inspDesc" class="text-xs leading-relaxed text-slate-400">Click a locality label or any zone on the heatmap to inspect modeled radiance, limiting magnitude, and optimization potential.</p>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="subtle-box p-3">
+                <div class="text-[10px] text-slate-500">Radiance (<span id="inspYear">2025</span>)</div>
+                <div id="inspRad" class="mt-0.5 text-base font-semibold text-amber-300">--</div>
+                <div class="text-[10px] text-slate-500">nW/cm²·sr</div>
+              </div>
+              <div class="subtle-box p-3">
+                <div class="text-[10px] text-slate-500">NELM</div>
+                <div id="inspNelm" class="mt-0.5 text-base font-semibold text-white">-- mag</div>
+                <div id="inspMilky" class="text-[10px] text-slate-400 truncate">--</div>
+              </div>
+              <div class="subtle-box p-3">
+                <div class="text-[10px] text-slate-500">2015 → 2025</div>
+                <div id="inspDelta" class="mt-0.5 text-base font-semibold text-rose-300">--</div>
+                <div class="text-[10px] text-slate-500">Skyglow growth</div>
+              </div>
+              <div class="subtle-box p-3">
+                <div class="text-[10px] text-slate-500">Street Lamps</div>
+                <div id="inspLamps" class="mt-0.5 text-base font-semibold text-emerald-300">--</div>
+                <div id="inspCoords" class="text-[10px] text-slate-500">--</div>
+              </div>
+            </div>
+
+            <div class="flex gap-2">
+              <button id="btnSendToCalc" type="button" class="flex-1 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-amber-200">Estimate Savings</button>
+              <button id="btnLogHere" type="button" class="rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/[0.09]">+ Log</button>
+            </div>
+          </div>
+
+          <div class="panel p-4">
+            <div class="mb-2 flex items-center justify-between">
+              <h3 class="text-xs font-medium text-slate-300">Radiance Trend (2015–2025)</h3>
+              <span class="text-[10px] text-slate-500">nW/cm²·sr</span>
+            </div>
+            <div class="relative h-40">
+              <canvas id="trendChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CALCULATOR -->
+    <section id="tab-calculator" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div class="lg:col-span-5 panel p-5 space-y-4">
+          <div>
+            <h2 class="text-base font-semibold text-white">Energy-Saving Calculator</h2>
+            <p class="mt-0.5 text-xs text-slate-400">Model street-lighting upgrades to shielded warm LEDs with midnight dimming.</p>
+          </div>
+
+          <div class="space-y-3.5">
+            <div>
+              <label for="calcPreset" class="block text-xs text-slate-400 mb-1">Municipality</label>
+              <select id="calcPreset" class="w-full rounded-lg border border-white/10 bg-[#080c14] px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"></select>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <label for="calcLamps" class="text-slate-400">Street Lamps</label>
+                <span id="calcLampsVal" class="font-semibold text-white">2,200</span>
+              </div>
+              <input id="calcLamps" type="range" min="100" max="35000" step="100" value="2200" class="w-full" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="calcOldType" class="block text-xs text-slate-400 mb-1">Current Fixture</label>
+                <select id="calcOldType" class="w-full rounded-lg border border-white/10 bg-[#080c14] px-2.5 py-2 text-xs text-white focus:border-amber-400 focus:outline-none">
+                  <option value="250">Mercury Vapor (250 W)</option>
+                  <option value="150" selected>Sodium HPS (150 W)</option>
+                  <option value="100">Unshielded LED (100 W)</option>
+                  <option value="70">Legacy HPS (70 W)</option>
+                </select>
+              </div>
+              <div>
+                <label for="calcNewWatt" class="block text-xs text-slate-400 mb-1">Target LED</label>
+                <select id="calcNewWatt" class="w-full rounded-lg border border-white/10 bg-[#080c14] px-2.5 py-2 text-xs text-white focus:border-amber-400 focus:outline-none">
+                  <option value="35">35 W · 2700K</option>
+                  <option value="50" selected>50 W · 2700K</option>
+                  <option value="70">70 W · 3000K</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <label for="calcDimming" class="text-slate-400">Midnight Dimming (00:00–05:00)</label>
+                <span id="calcDimmingVal" class="font-semibold text-emerald-300">40% reduction</span>
+              </div>
+              <input id="calcDimming" type="range" min="0" max="60" step="5" value="40" class="w-full" />
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label for="calcHours" class="block text-[11px] text-slate-500 mb-1">Hours / night</label>
+                <input id="calcHours" type="number" min="4" max="14" step="0.5" value="10.5" class="w-full rounded-lg border border-white/10 bg-[#080c14] px-2.5 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none" />
+              </div>
+              <div>
+                <label for="calcTariff" class="block text-[11px] text-slate-500 mb-1">MDL / kWh</label>
+                <input id="calcTariff" type="number" min="1" max="10" step="0.01" value="3.96" class="w-full rounded-lg border border-white/10 bg-[#080c14] px-2.5 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none" />
+              </div>
+              <div>
+                <label for="calcRetrofitCost" class="block text-[11px] text-slate-500 mb-1">MDL / lamp</label>
+                <input id="calcRetrofitCost" type="number" min="500" max="10000" step="100" value="2800" class="w-full rounded-lg border border-white/10 bg-[#080c14] px-2.5 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none" />
+              </div>
+            </div>
+
+            <p class="text-[11px] leading-relaxed text-slate-500">
+              Default tariff: <span class="text-slate-300">3.96 MDL/kWh</span> (Premier Energy Moldova regulated 0.4 kV reference, ANRE nr. 738, Nov 2026). Grid factor: 0.42 kg CO₂/kWh.
+            </p>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 space-y-4">
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div class="panel p-4">
+              <div class="text-[10px] uppercase tracking-wider text-slate-500">Annual Savings</div>
+              <div id="resMdlSaved" class="mt-1 text-lg font-semibold text-emerald-300">--</div>
+              <div id="resPctSaved" class="text-[11px] text-emerald-400/80">-- % cut</div>
+            </div>
+            <div class="panel p-4">
+              <div class="text-[10px] uppercase tracking-wider text-slate-500">Energy Saved</div>
+              <div id="resKwhSaved" class="mt-1 text-lg font-semibold text-white">--</div>
+              <div class="text-[11px] text-slate-500">MWh / year</div>
+            </div>
+            <div class="panel p-4">
+              <div class="text-[10px] uppercase tracking-wider text-slate-500">CO₂ Avoided</div>
+              <div id="resCo2Saved" class="mt-1 text-lg font-semibold text-sky-300">--</div>
+              <div id="resTrees" class="text-[11px] text-slate-500">≈ -- trees/yr</div>
+            </div>
+            <div class="panel p-4">
+              <div class="text-[10px] uppercase tracking-wider text-slate-500">Payback</div>
+              <div id="resPayback" class="mt-1 text-lg font-semibold text-amber-300">--</div>
+              <div id="resCapex" class="text-[11px] text-slate-500">Capex: --</div>
+            </div>
+          </div>
+
+          <div class="panel p-5">
+            <div class="mb-3 flex items-center justify-between">
+              <h3 class="text-sm font-medium text-white">Baseline vs. Optimized (MWh / yr)</h3>
+              <span id="calcScenarioBadge" class="text-[11px] text-slate-400">Ceadîr-Lunga</span>
+            </div>
+            <div class="relative h-64">
+              <canvas id="calcChart"></canvas>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
+            <div class="panel p-4">
+              <div class="text-slate-500">Current Bill</div>
+              <div id="resOldCost" class="mt-1 text-base font-semibold text-rose-300">-- MDL</div>
+              <div id="resOldKwh" class="text-[11px] text-slate-500">-- MWh/yr</div>
+            </div>
+            <div class="panel p-4">
+              <div class="text-slate-500">Optimized Bill</div>
+              <div id="resNewCost" class="mt-1 text-base font-semibold text-emerald-300">-- MDL</div>
+              <div id="resNewKwh" class="text-[11px] text-slate-500">-- MWh/yr</div>
+            </div>
+            <div class="panel p-4">
+              <div class="text-slate-500">10-Year Net Benefit</div>
+              <div id="res10YrNet" class="mt-1 text-base font-semibold text-white">-- MDL</div>
+              <div class="text-[11px] text-slate-500">After retrofit cost</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: RANKINGS -->
+    <section id="tab-rankings" class="tab-panel hidden space-y-4">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-1">
+        <div>
+          <h2 class="text-base font-semibold text-white">Regional Rankings</h2>
+          <p class="text-xs text-slate-400">Click any row to center the gradient map on that locality.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="rankFilter" class="rounded-full border border-white/10 bg-[#0d131f] px-3 py-1.5 text-xs text-slate-200 focus:border-white/30 focus:outline-none">
+            <option value="all">All Regions (18)</option>
+            <option value="gagauzia">UTA Găgăuzia (4)</option>
+            <option value="reserves">Dark Reserves (4)</option>
+          </select>
+          <select id="rankSort" class="rounded-full border border-white/10 bg-[#0d131f] px-3 py-1.5 text-xs text-slate-200 focus:border-white/30 focus:outline-none">
+            <option value="darkest">Darkest First</option>
+            <option value="brightest">Brightest First</option>
+            <option value="growth">Fastest Growth</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="panel overflow-x-auto">
+        <table class="w-full min-w-[660px] text-left text-xs">
+          <thead class="border-b border-white/[0.06] text-[11px] uppercase tracking-wider text-slate-500">
+            <tr>
+              <th class="px-4 py-3 font-medium">#</th>
+              <th class="px-4 py-3 font-medium">Location</th>
+              <th class="px-4 py-3 font-medium">Region</th>
+              <th class="px-4 py-3 font-medium">Bortle</th>
+              <th class="px-4 py-3 font-medium">Radiance (<span id="rankYearHeader">2025</span>)</th>
+              <th class="px-4 py-3 font-medium">15–25</th>
+              <th class="px-4 py-3 font-medium">Milky Way</th>
+              <th class="px-4 py-3 font-medium text-right">Map</th>
+            </tr>
+          </thead>
+          <tbody id="rankingsBody" class="divide-y divide-white/[0.05]"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 4: POLICY & ROADMAP -->
+    <section id="tab-recommendations" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div class="panel p-5 space-y-2">
+          <div class="text-[11px] font-medium text-amber-300">01 · Shielding</div>
+          <h3 class="text-base font-semibold text-white">Full-Cutoff Geometry (ULR = 0%)</h3>
+          <p class="text-xs leading-relaxed text-slate-400">Replace unshielded globes and tilted lamps with full-cutoff luminaires that emit no upward light above the horizontal plane, reducing skyglow and glare simultaneously.</p>
+        </div>
+        <div class="panel p-5 space-y-2">
+          <div class="text-[11px] font-medium text-amber-300">02 · Spectrum</div>
+          <h3 class="text-base font-semibold text-white">Warm Color Temperature (≤ 3000K)</h3>
+          <p class="text-xs leading-relaxed text-slate-400">Cold white LEDs scatter much more strongly in the atmosphere and disrupt nocturnal ecosystems. Recommend ≤ 3000K on main roads and 2700K in residential zones.</p>
+        </div>
+        <div class="panel p-5 space-y-2">
+          <div class="text-[11px] font-medium text-emerald-300">03 · Control</div>
+          <h3 class="text-base font-semibold text-white">Adaptive Midnight Dimming</h3>
+          <p class="text-xs leading-relaxed text-slate-400">Dimming LED output by 30–50% between 00:00 and 05:00 matches lower traffic volume, cuts municipal MDL bills, and extends luminaire lifespan.</p>
+        </div>
+        <div class="panel p-5 space-y-2">
+          <div class="text-[11px] font-medium text-sky-300">04 · Conservation</div>
+          <h3 class="text-base font-semibold text-white">Dark-Sky Buffer Zones</h3>
+          <p class="text-xs leading-relaxed text-slate-400">Protect reserves (Plaiul Fagului, Lake Beleu, Orheiul Vechi, Naslavcea) and rural corridors near Baurci to support biodiversity and astrotourism.</p>
+        </div>
+      </div>
+
+      <div class="panel p-5 space-y-4">
+        <h3 class="text-sm font-semibold text-white">Ground-Truth Calibration Roadmap</h3>
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-3 text-xs">
+          <div class="subtle-box p-4 space-y-1">
+            <div class="font-medium text-white">Phase 1 · Satellite Model</div>
+            <p class="text-slate-400 leading-relaxed">Continuous gradient heatmap, Bortle mapping, energy-saving calculator, and citizen-science logging interface.</p>
+          </div>
+          <div class="subtle-box p-4 space-y-1">
+            <div class="font-medium text-amber-300">Phase 2 · Smartphone Surveys</div>
+            <p class="text-slate-400 leading-relaxed">Moonless-night zenith readings across Ceadîr-Lunga, Comrat, and Baurci logged directly into the platform and exported as JSON.</p>
+          </div>
+          <div class="subtle-box p-4 space-y-1">
+            <div class="font-medium text-emerald-300">Phase 3 · ESP32 + TSL2591 Node</div>
+            <p class="text-slate-400 leading-relaxed">Automated low-cost sky-brightness sensor recording lux and mag/arcsec² to calibrate satellite radiance against real measurements.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: LOG OBSERVATION -->
+    <section id="tab-observe" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div class="lg:col-span-5 panel p-5 space-y-4">
+          <div>
+            <h2 class="text-base font-semibold text-white">Log a Ground Reading</h2>
+            <p class="text-xs text-slate-400">Record future measurements locally in your browser and display them on the map.</p>
+          </div>
+
+          <form id="obsForm" class="space-y-3">
+            <div>
+              <label for="obsLocation" class="block text-xs text-slate-400 mb-1">Site Name</label>
+              <input id="obsLocation" type="text" required placeholder="e.g., Baurci Field" class="w-full rounded-lg border border-white/10 bg-[#080c14] px-3 py-2 text-xs text-white placeholder-slate-600 focus:border-cyan-400 focus:outline-none" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="obsLat" class="block text-xs text-slate-400 mb-1">Latitude</label>
+                <input id="obsLat" type="number" step="0.0001" required value="46.0946" class="w-full rounded-lg border border-white/10 bg-[#080c14] px-2.5 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none" />
+              </div>
+              <div>
+                <label for="obsLng" class="block text-xs text-slate-400 mb-1">Longitude</label>
+                <input id="obsLng" type="number" step="0.0001" required value="28.6740" class="w-full rounded-lg border border-white/10 bg-[#080c14] px-2.5 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none" />
+              </div>
+            </div>
+
+            <button id="btnPickOnMap" type="button" class="w-full rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/[0.09]">
+              Pick Coordinates on Map
+            </button>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="obsBortle" class="block text-xs text-slate-400 mb-1">Bortle Class</label>
+                <select id="obsBortle" class="w-full rounded-lg border border-white/10 bg-[#080c14] px-2.5 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none">
+                  <option value="2">Class 2 — Truly Dark</option>
+                  <option value="3">Class 3 — Rural</option>
+                  <option value="4" selected>Class 4 — Rural/Transition</option>
+                  <option value="5">Class 5 — Suburban</option>
+                  <option value="6">Class 6 — Bright Suburban</option>
+                  <option value="7">Class 7 — Urban Transition</option>
+                  <option value="8">Class 8 — City Sky</option>
+                </select>
+              </div>
+              <div>
+                <label for="obsDate" class="block text-xs text-slate-400 mb-1">Date</label>
+                <input id="obsDate" type="date" required class="w-full rounded-lg border border-white/10 bg-[#080c14] px-2.5 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none" />
+              </div>
+            </div>
+
+            <div>
+              <label for="obsNotes" class="block text-xs text-slate-400 mb-1">Notes</label>
+              <textarea id="obsNotes" rows="2" placeholder="Clear sky, no moon..." class="w-full rounded-lg border border-white/10 bg-[#080c14] px-3 py-2 text-xs text-white placeholder-slate-600 focus:border-cyan-400 focus:outline-none"></textarea>
+            </div>
+
+            <button type="submit" class="w-full rounded-lg bg-white px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-cyan-200">
+              Save Observation
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-7 panel p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-semibold text-white">Saved Logs</h3>
+              <p class="text-xs text-slate-400">Stored locally in your browser.</p>
+            </div>
+            <div class="flex gap-2">
+              <button id="btnExportJson" type="button" class="rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs text-slate-200 hover:bg-white/[0.09]">Export JSON</button>
+              <button id="btnClearObs" type="button" class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs text-rose-200 hover:bg-rose-500/20">Clear</button>
+            </div>
+          </div>
+
+          <div id="obsList" class="space-y-2.5 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast" class="pointer-events-none fixed bottom-5 right-5 z-50 hidden rounded-full border border-white/15 bg-[#0d131f]/95 px-4 py-2 text-xs font-medium text-white shadow-2xl"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const SITES = [
+        { id: 'chisinau', name: 'Chișinău', region: 'Municipiu (Central)', group: 'urban', lat: 47.0245, lng: 28.8322, rad: { 2015: 38.4, 2020: 44.2, 2025: 51.8 }, lamps: 32000, desc: 'Capital city and primary light-pollution dome in Moldova. High arterial and commercial lighting creates skyglow visible across central districts.' },
+        { id: 'balti', name: 'Bălți', region: 'Municipiu (North)', group: 'urban', lat: 47.7629, lng: 27.9285, rad: { 2015: 19.6, 2020: 22.8, 2025: 26.4 }, lamps: 11500, desc: 'Northern industrial and transport hub. Prime candidate for full-cutoff arterial retrofits and late-night adaptive dimming.' },
+        { id: 'tiraspol', name: 'Tiraspol', region: 'Left Bank (East)', group: 'urban', lat: 46.8403, lng: 29.6433, rad: { 2015: 21.2, 2020: 24.0, 2025: 27.1 }, lamps: 10800, desc: 'Major eastern urban center along the Dniester corridor with significant nighttime radiance spill across surrounding lowlands.' },
+        { id: 'bender', name: 'Bender', region: 'Municipiu (East)', group: 'urban', lat: 46.8316, lng: 29.4777, rad: { 2015: 14.5, 2020: 16.4, 2025: 18.8 }, lamps: 6800, desc: 'Forms a merged light-dome cluster with nearby Tiraspol along the Dniester river basin.' },
+        { id: 'ribnita', name: 'Rîbnița', region: 'Left Bank (North-East)', group: 'urban', lat: 47.7664, lng: 29.0006, rad: { 2015: 11.4, 2020: 12.6, 2025: 14.1 }, lamps: 4900, desc: 'Industrial town with localized perimeter glare from facility floodlighting.' },
+        { id: 'orhei', name: 'Orhei', region: 'Central District', group: 'district', lat: 47.3849, lng: 28.8245, rad: { 2015: 8.6, 2020: 10.9, 2025: 13.7 }, lamps: 4200, desc: 'Growing district center north of Chișinău; proximity to Orheiul Vechi makes shielding policies especially valuable.' },
+        { id: 'ungheni', name: 'Ungheni', region: 'West Border District', group: 'district', lat: 47.2042, lng: 27.7958, rad: { 2015: 8.2, 2020: 9.7, 2025: 11.8 }, lamps: 3900, desc: 'Border transit town near the Prut river and Plaiul Fagului scientific reserve.' },
+        { id: 'cahul', name: 'Cahul', region: 'South District', group: 'district', lat: 45.9075, lng: 28.1944, rad: { 2015: 7.5, 2020: 9.0, 2025: 11.2 }, lamps: 3800, desc: 'Largest urban center in the far south. Warm LED shielding would preserve darker skies toward Lower Prut.' },
+        { id: 'soroca', name: 'Soroca', region: 'North District', group: 'district', lat: 48.1566, lng: 28.2849, rad: { 2015: 6.4, 2020: 7.6, 2025: 9.3 }, lamps: 3100, desc: 'Historic fortress city on the Dniester with moderate evening glow focused along the center and waterfront.' },
+        { id: 'edinet', name: 'Edineț', region: 'North District', group: 'district', lat: 48.1681, lng: 27.3050, rad: { 2015: 5.1, 2020: 6.2, 2025: 7.5 }, lamps: 2400, desc: 'Northern district center bordering some of the darkest agricultural zones in Moldova.' },
+        { id: 'comrat', name: 'Comrat', region: 'UTA Găgăuzia', group: 'gagauzia', lat: 46.2946, lng: 28.6565, rad: { 2015: 6.8, 2020: 8.4, 2025: 10.6 }, lamps: 3400, desc: 'Administrative center of UTA Găgăuzia. Ideal pilot municipality for smart dimming along main transit streets.' },
+        { id: 'ceadir-lunga', name: 'Ceadîr-Lunga', region: 'UTA Găgăuzia', group: 'gagauzia', lat: 46.0572, lng: 28.8250, rad: { 2015: 4.9, 2020: 6.1, 2025: 7.8 }, lamps: 2200, desc: 'Key southern hub in UTA Găgăuzia and primary focal city for planned Phase 2 ground-truth sky brightness calibration.' },
+        { id: 'vulcanesti', name: 'Vulcănești', region: 'UTA Găgăuzia', group: 'gagauzia', lat: 45.6849, lng: 28.4104, rad: { 2015: 3.4, 2020: 4.2, 2025: 5.3 }, lamps: 1500, desc: 'Southernmost town of UTA Găgăuzia with relatively low skyglow and fast payoff potential from legacy lamp replacement.' },
+        { id: 'baurci', name: 'Baurci', region: 'UTA Găgăuzia', group: 'gagauzia', lat: 46.0946, lng: 28.6740, rad: { 2015: 1.1, 2020: 1.4, 2025: 1.9 }, lamps: 420, desc: 'Rural commune in Ceadîr-Lunga district. Outside the street corridor, skies approach dark rural quality suitable for amateur astronomy.' },
+        { id: 'orheiul-vechi', name: 'Orheiul Vechi', region: 'Protected Reserve (Central)', group: 'reserves', lat: 47.3167, lng: 28.9667, rad: { 2015: 0.9, 2020: 1.2, 2025: 1.6 }, lamps: 150, desc: 'Cultural-natural reserve offering strong potential for heritage astrotourism if upward illumination from nearby villages is shielded.' },
+        { id: 'plaiul-fagului', name: 'Plaiul Fagului', region: 'Scientific Reserve (West)', group: 'reserves', lat: 47.3003, lng: 28.0369, rad: { 2015: 0.4, 2020: 0.5, 2025: 0.7 }, lamps: 60, desc: 'Forested scientific reserve with minimal artificial light, vital for nocturnal wildlife corridors and dark-sky preservation.' },
+        { id: 'lake-beleu', name: 'Lake Beleu', region: 'Biosphere Reserve (South)', group: 'reserves', lat: 45.5985, lng: 28.1261, rad: { 2015: 0.35, 2020: 0.45, 2025: 0.6 }, lamps: 50, desc: 'Southernmost wetland reserve with exceptionally dark horizons ideal for migratory bird protection and Milky Way observation.' },
+        { id: 'naslavcea', name: 'Naslavcea', region: 'Protected Area (Far North)', group: 'reserves', lat: 48.4712, lng: 27.5832, rad: { 2015: 0.3, 2020: 0.4, 2025: 0.55 }, lamps: 80, desc: 'Northernmost locality of Moldova along the Dniester canyon; among the darkest modeled nighttime skies in the country.' }
+      ];
+
+      function radianceToBortle(r) {
+        if (r < 0.65) return 2;
+        if (r < 1.2) return 3;
+        if (r < 3.0) return 4;
+        if (r < 8.0) return 5;
+        if (r < 14.0) return 6;
+        if (r < 28.0) return 7;
+        return 8;
+      }
+
+      function bortleColor(b) {
+        if (b <= 3) return '#818cf8';
+        if (b === 4) return '#34d399';
+        if (b <= 6) return '#fbbf24';
+        return '#f43f5e';
+      }
+
+      function bortleNelm(b) {
+        const map = { 2: '7.1–7.5', 3: '6.6–7.0', 4: '6.1–6.5', 5: '5.6–6.0', 6: '5.1–5.5', 7: '4.6–5.0', 8: '4.0–4.5' };
+        return map[b] || '5.5';
+      }
+
+      function milkyWayText(b) {
+        if (b <= 3) return 'Milky Way vividly detailed';
+        if (b === 4) return 'Milky Way clearly visible';
+        if (b === 5) return 'Faint near zenith only';
+        if (b === 6) return 'Barely visible at zenith';
+        return 'Obscured by skyglow';
+      }
+
+      function growthPct(site) {
+        return Math.round(((site.rad[2025] - site.rad[2015]) / site.rad[2015]) * 100);
+      }
+
+      // Compute continuous Gaussian radiance field at any (lat, lng)
+      function sampleRadianceField(lat, lng, year) {
+        let total = 0.25; // faint natural sky floor
+        const cosLat = Math.cos((47 * Math.PI) / 180);
+        for (let i = 0; i < SITES.length; i++) {
+          const s = SITES[i];
+          const r = s.rad[year];
+          const dy = (lat - s.lat) * 111; // km
+          const dx = (lng - s.lng) * 111 * cosLat; // km
+          const d2 = dx * dx + dy * dy;
+          // Larger urban domes spread farther smoothly
+          const sigma = 9 + Math.sqrt(r) * 2.5;
+          total += r * Math.exp(-d2 / (2 * sigma * sigma));
+        }
+        return total;
+      }
+
+      // Smooth scientific color ramp (returns [R, G, B, A])
+      function fieldToRGBA(val) {
+        // log-scaled perceptual mapping
+        const t = Math.max(0, Math.min(1, (Math.log(val + 0.6) - Math.log(0.85)) / (Math.log(55) - Math.log(0.85))));
+        const stops = [
+          { t: 0.00, c: [15, 23, 62, 0] },
+          { t: 0.14, c: [30, 58, 138, 70] },
+          { t: 0.30, c: [14, 116, 144, 112] },
+          { t: 0.46, c: [16, 185, 129, 108] },
+          { t: 0.62, c: [245, 158, 11, 148] },
+          { t: 0.78, c: [249, 115, 22, 178] },
+          { t: 0.91, c: [244, 63, 94, 198] },
+          { t: 1.00, c: [254, 240, 138, 225] }
+        ];
+        for (let i = 0; i < stops.length - 1; i++) {
+          const a = stops[i], b = stops[i + 1];
+          if (t >= a.t && t <= b.t) {
+            const f = (t - a.t) / (b.t - a.t);
+            return [
+              Math.round(a.c[0] + (b.c[0] - a.c[0]) * f),
+              Math.round(a.c[1] + (b.c[1] - a.c[1]) * f),
+              Math.round(a.c[2] + (b.c[2] - a.c[2]) * f),
+              Math.round(a.c[3] + (b.c[3] - a.c[3]) * f)
+            ];
+          }
+        }
+        return stops[stops.length - 1].c;
+      }
+
+      // Soft envelope around Moldova corridor so zones fade cleanly into night at map edges
+      function moldovaEnvelope(lat, lng) {
+        const dLat = (lat - 47.02) / 1.82;
+        const dLng = (lng - 28.42) / 1.68;
+        const r2 = dLat * dLat + dLng * dLng;
+        if (r2 >= 1.65) return 0;
+        if (r2 <= 0.75) return 1;
+        return Math.max(0, 1 - (r2 - 0.75) / 0.90);
+      }
+
+      // State
+      let currentYear = 2025;
+      let currentRegion = 'all';
+      let selectedSiteId = 'ceadir-lunga';
+      let pickMode = false;
+      let userObs = [];
+
+      const STORAGE_KEY = 'darksky_moldova_obs_v1';
+      function loadObs() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) userObs = parsed;
+          }
+        } catch (e) { userObs = []; }
+      }
+      function saveObs() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(userObs)); } catch (e) {}
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+      }
+
+      // Map init
+      const map = L.map('map', {
+        center: [47.04, 28.45],
+        zoom: 7,
+        minZoom: 6,
+        maxZoom: 13,
+        zoomControl: true
+      });
+
+      const darkBase = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+        { attribution: 'Esri Dark Gray Canvas', maxZoom: 16 }
+      );
+      const darkLabels = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+        { maxZoom: 16, opacity: 0.45 }
+      );
+      const satBase = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        { attribution: 'Esri World Imagery', maxZoom: 16 }
+      );
+
+      darkBase.addTo(map);
+      darkLabels.addTo(map);
+
+      // Custom Smooth Continuous Canvas Gradient Layer (no dots!)
+      const RadianceGradientLayer = L.Layer.extend({
+        onAdd: function (m) {
+          this._map = m;
+          this._canvas = L.DomUtil.create('canvas', 'leaflet-zoom-animated');
+          this._canvas.style.pointerEvents = 'none';
+          this._canvas.style.position = 'absolute';
+          this._canvas.style.top = '0';
+          this._canvas.style.left = '0';
+          this._canvas.style.zIndex = '250';
+          m.getPanes().overlayPane.appendChild(this._canvas);
+          m.on('moveend zoomend resize', this._reset, this);
+          this._reset();
+        },
+        onRemove: function (m) {
+          m.off('moveend zoomend resize', this._reset, this);
+          if (this._canvas && this._canvas.parentNode) {
+            this._canvas.parentNode.removeChild(this._canvas);
+          }
+        },
+        _reset: function () {
+          if (!this._map || !this._canvas) return;
+          const size = this._map.getSize();
+          const topLeft = this._map.containerPointToLayerPoint([0, 0]);
+          L.DomUtil.setPosition(this._canvas, topLeft);
+          this._canvas.width = size.x;
+          this._canvas.height = size.y;
+          this.redraw();
+        },
+        redraw: function () {
+          if (!this._map || !this._canvas) return;
+          const show = document.getElementById('toggleHalos').checked;
+          const ctx = this._canvas.getContext('2d');
+          const w = this._canvas.width;
+          const h = this._canvas.height;
+          ctx.clearRect(0, 0, w, h);
+          if (!show || w <= 0 || h <= 0) return;
+
+          // Render at crisp quarter resolution and upscale smoothly with bilinear filtering
+          const scale = 3;
+          const sw = Math.max(1, Math.ceil(w / scale));
+          const sh = Math.max(1, Math.ceil(h / scale));
+          const off = document.createElement('canvas');
+          off.width = sw;
+          off.height = sh;
+          const octx = off.getContext('2d');
+          const img = octx.createImageData(sw, sh);
+          const data = img.data;
+
+          for (let py = 0; py < sh; py++) {
+            for (let px = 0; px < sw; px++) {
+              const ll = this._map.containerPointToLatLng([px * scale, py * scale]);
+              const env = moldovaEnvelope(ll.lat, ll.lng);
+              if (env <= 0) continue;
+              const val = sampleRadianceField(ll.lat, ll.lng, currentYear);
+              const rgba = fieldToRGBA(val);
+              const idx = (py * sw + px) * 4;
+              data[idx] = rgba[0];
+              data[idx + 1] = rgba[1];
+              data[idx + 2] = rgba[2];
+              data[idx + 3] = Math.round(rgba[3] * env);
+            }
+          }
+
+          octx.putImageData(img, 0, 0);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(off, 0, 0, w, h);
+        }
+      });
+
+      const gradientLayer = new RadianceGradientLayer().addTo(map);
+      const labelLayer = L.layerGroup().addTo(map);
+      const userLayer = L.layerGroup().addTo(map);
+
+      let trendChart = null;
+      let calcChart = null;
+
+      function getFilteredSites() {
+        if (currentRegion === 'gagauzia') return SITES.filter(s => s.group === 'gagauzia');
+        if (currentRegion === 'reserves') return SITES.filter(s => s.group === 'reserves');
+        return SITES;
+      }
+
+      function renderMap() {
+        gradientLayer.redraw();
+        labelLayer.clearLayers();
+        userLayer.clearLayers();
+
+        const showLabels = document.getElementById('toggleLabels').checked;
+        const showUserPins = document.getElementById('toggleUserPins').checked;
+        const sites = getFilteredSites();
+
+        const zoom = map.getZoom();
+        const labelOffsets = {
+          'bender': [-118, 10],
+          'tiraspol': [22, -55],
+          'baurci': [-100, -105],
+          'ceadir-lunga': [-10, -50],
+          'orhei': [-50, -110],
+          'orheiul-vechi': [12, -20],
+          'plaiul-fagului': [-98, -20],
+          'lake-beleu': [-50, 30],
+          'vulcanesti': [-50, -110]
+        };
+        if (showLabels) {
+          sites.forEach(site => {
+            const isSelected = site.id === selectedSiteId;
+            const isReserve = site.group === 'reserves';
+            const cls = `city-label${isReserve ? ' reserve' : ''}${isSelected ? ' selected' : ''}`;
+            const off = zoom <= 7 && labelOffsets[site.id] ? labelOffsets[site.id] : [-50, -50];
+            const labelIcon = L.divIcon({
+              className: '',
+              html: `<div class="${cls}" style="transform: translate(${off[0]}%, ${off[1]}%);">${escapeHtml(site.name)}</div>`,
+              iconSize: [0, 0]
+            });
+            const m = L.marker([site.lat, site.lng], { icon: labelIcon, keyboard: false });
+            m.on('click', () => {
+              selectedSiteId = site.id;
+              updateInspector(site);
+              renderMap();
+            });
+            m.addTo(labelLayer);
+          });
+        }
+
+        if (showUserPins) {
+          userObs.forEach(obs => {
+            const m = L.circleMarker([obs.lat, obs.lng], {
+              radius: 5.5,
+              color: '#ffffff',
+              weight: 1.5,
+              fillColor: '#22d3ee',
+              fillOpacity: 0.95
+            });
+            m.bindPopup(
+              `<div class="text-xs space-y-1">
+                <div class="font-semibold text-cyan-300">${escapeHtml(obs.location)}</div>
+                <div>Bortle ${obs.bortle} · ${escapeHtml(obs.date)}</div>
+                ${obs.notes ? `<div class="text-slate-300">${escapeHtml(obs.notes)}</div>` : ''}
+              </div>`
+            );
+            m.addTo(userLayer);
+          });
+        }
+
+        updateKPIs(sites);
+      }
+
+      function updateKPIs(sites) {
+        const avgRad = sites.reduce((acc, s) => acc + s.rad[currentYear], 0) / (sites.length || 1);
+        const avgBortle = sites.reduce((acc, s) => acc + radianceToBortle(s.rad[currentYear]), 0) / (sites.length || 1);
+        const totalLamps = sites.reduce((acc, s) => acc + s.lamps, 0);
+        const savedKwhTotal = totalLamps * (150 - 40) * 10.5 * 365 / 1000;
+        const savedMdlM = (savedKwhTotal * 3.96) / 1e6;
+
+        document.getElementById('kpiSiteCount').textContent = sites.length;
+        document.getElementById('kpiObsCount').textContent = `+${userObs.length} ${userObs.length === 1 ? 'log' : 'logs'}`;
+        document.getElementById('kpiAvgRad').textContent = avgRad.toFixed(1);
+        document.getElementById('kpiYearLabel').textContent = currentYear;
+        document.getElementById('kpiAvgBortle').textContent = avgBortle.toFixed(1);
+        document.getElementById('kpiTotalSaveMdl').textContent = savedMdlM.toFixed(1);
+        document.getElementById('kpiTotalSaveSub').textContent = `Est. across ${totalLamps.toLocaleString()} lamps (3.96 MDL/kWh)`;
+      }
+
+      function updateInspector(site) {
+        if (!site) return;
+        const r = site.rad[currentYear];
+        const b = radianceToBortle(r);
+        document.getElementById('inspRegion').textContent = site.region;
+        document.getElementById('inspName').textContent = site.name;
+        const badge = document.getElementById('inspBortleBadge');
+        badge.textContent = `Bortle ${b}`;
+        badge.style.color = bortleColor(b);
+        badge.style.borderColor = `${bortleColor(b)}55`;
+
+        document.getElementById('inspDesc').textContent = site.desc;
+        document.getElementById('inspYear').textContent = currentYear;
+        document.getElementById('inspRad').textContent = r.toFixed(2);
+        document.getElementById('inspNelm').textContent = `${bortleNelm(b)} mag`;
+        document.getElementById('inspMilky').textContent = milkyWayText(b);
+        document.getElementById('inspDelta').textContent = `+${growthPct(site)}%`;
+        document.getElementById('inspLamps').textContent = `~${site.lamps.toLocaleString()}`;
+        document.getElementById('inspCoords').textContent = `${site.lat.toFixed(3)}°N, ${site.lng.toFixed(3)}°E`;
+        renderTrendChart(site);
+      }
+
+      function updateInspectorSampled(lat, lng) {
+        const val = sampleRadianceField(lat, lng, currentYear);
+        const b = radianceToBortle(val);
+        // find nearest locality
+        let nearest = SITES[0];
+        let bestD = Infinity;
+        SITES.forEach(s => {
+          const d = Math.hypot(s.lat - lat, s.lng - lng);
+          if (d < bestD) { bestD = d; nearest = s; }
+        });
+
+        document.getElementById('inspRegion').textContent = `Sampled zone near ${nearest.name}`;
+        document.getElementById('inspName').textContent = `${lat.toFixed(3)}°N, ${lng.toFixed(3)}°E`;
+        const badge = document.getElementById('inspBortleBadge');
+        badge.textContent = `Bortle ${b}`;
+        badge.style.color = bortleColor(b);
+        badge.style.borderColor = `${bortleColor(b)}55`;
+
+        document.getElementById('inspDesc').textContent = `Interpolated value from the smooth Gaussian radiance model around ${nearest.name}.`;
+        document.getElementById('inspYear').textContent = currentYear;
+        document.getElementById('inspRad').textContent = val.toFixed(2);
+        document.getElementById('inspNelm').textContent = `${bortleNelm(b)} mag`;
+        document.getElementById('inspMilky').textContent = milkyWayText(b);
+        const v15 = sampleRadianceField(lat, lng, 2015);
+        const v25 = sampleRadianceField(lat, lng, 2025);
+        document.getElementById('inspDelta').textContent = `+${Math.round(((v25 - v15) / v15) * 100)}%`;
+        document.getElementById('inspLamps').textContent = `~${nearest.lamps.toLocaleString()}`;
+        document.getElementById('inspCoords').textContent = `Nearest: ${nearest.name}`;
+
+        selectedSiteId = nearest.id;
+        renderTrendChart({ name: 'Sampled Point', rad: { 2015: v15, 2020: sampleRadianceField(lat, lng, 2020), 2025: v25 } });
+      }
+
+      function renderTrendChart(site) {
+        const ctx = document.getElementById('trendChart').getContext('2d');
+        const data = [Number(site.rad[2015].toFixed(2)), Number(site.rad[2020].toFixed(2)), Number(site.rad[2025].toFixed(2))];
+        if (trendChart) {
+          trendChart.data.datasets[0].label = site.name;
+          trendChart.data.datasets[0].data = data;
+          trendChart.update();
+          return;
+        }
+        trendChart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: ['2015', '2020', '2025'],
+            datasets: [{
+              label: site.name,
+              data: data,
+              borderColor: '#f59e0b',
+              backgroundColor: 'rgba(245, 158, 11, 0.12)',
+              borderWidth: 2,
+              fill: true,
+              tension: 0.4,
+              pointRadius: 3.5,
+              pointBackgroundColor: '#fbbf24',
+              pointBorderColor: '#080c14',
+              pointBorderWidth: 1.5
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: '#64748b', font: { size: 11 } }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } }
+            }
+          }
+        });
+      }
+
+      function switchTab(tabId) {
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+        document.querySelectorAll('#mainNav .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+        if (tabId === 'map') {
+          setTimeout(() => { map.invalidateSize(); gradientLayer._reset(); }, 60);
+        }
+        if (tabId === 'calculator') updateCalculator();
+        if (tabId === 'rankings') renderRankings();
+        if (tabId === 'observe') renderObsList();
+      }
+
+      document.querySelectorAll('#mainNav .tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.querySelectorAll('.pill-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentYear = Number(btn.dataset.year);
+          document.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b === btn));
+          const site = SITES.find(s => s.id === selectedSiteId) || SITES[0];
+          updateInspector(site);
+          renderMap();
+          renderRankings();
+        });
+      });
+
+      document.querySelectorAll('.region-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentRegion = btn.dataset.region;
+          document.querySelectorAll('.region-btn').forEach(b => b.classList.toggle('active', b === btn));
+          if (currentRegion === 'gagauzia') map.flyTo([46.06, 28.66], 9, { duration: 0.7 });
+          else if (currentRegion === 'reserves') map.flyTo([47.05, 28.25], 7, { duration: 0.7 });
+          else map.flyTo([47.04, 28.45], 7, { duration: 0.7 });
+          renderMap();
+        });
+      });
+
+      document.getElementById('toggleHalos').addEventListener('change', () => gradientLayer.redraw());
+      document.getElementById('toggleLabels').addEventListener('change', renderMap);
+      document.getElementById('toggleUserPins').addEventListener('change', renderMap);
+
+      document.getElementById('basemapSelect').addEventListener('change', e => {
+        if (e.target.value === 'satellite') {
+          map.removeLayer(darkBase);
+          map.removeLayer(darkLabels);
+          satBase.addTo(map);
+        } else {
+          map.removeLayer(satBase);
+          darkBase.addTo(map);
+          darkLabels.addTo(map);
+        }
+      });
+
+      map.on('click', e => {
+        if (pickMode) {
+          pickMode = false;
+          document.getElementById('pickModeBanner').classList.add('hidden');
+          document.getElementById('obsLat').value = e.latlng.lat.toFixed(4);
+          document.getElementById('obsLng').value = e.latlng.lng.toFixed(4);
+          switchTab('observe');
+          showToast(`Selected ${e.latlng.lat.toFixed(4)}°N, ${e.latlng.lng.toFixed(4)}°E`);
+          return;
+        }
+        updateInspectorSampled(e.latlng.lat, e.latlng.lng);
+      });
+
+      document.getElementById('btnPickOnMap').addEventListener('click', () => {
+        pickMode = true;
+        switchTab('map');
+        document.getElementById('pickModeBanner').classList.remove('hidden');
+        showToast('Click anywhere on the map to capture coordinates.');
+      });
+
+      document.getElementById('btnSendToCalc').addEventListener('click', () => {
+        const site = SITES.find(s => s.id === selectedSiteId);
+        if (site) {
+          document.getElementById('calcPreset').value = site.id;
+          document.getElementById('calcLamps').value = Math.min(35000, Math.max(100, site.lamps));
+          document.getElementById('calcScenarioBadge').textContent = site.name;
+        }
+        switchTab('calculator');
+      });
+
+      document.getElementById('btnLogHere').addEventListener('click', () => {
+        const site = SITES.find(s => s.id === selectedSiteId);
+        if (site) {
+          document.getElementById('obsLocation').value = site.name;
+          document.getElementById('obsLat').value = site.lat.toFixed(4);
+          document.getElementById('obsLng').value = site.lng.toFixed(4);
+          document.getElementById('obsBortle').value = String(Math.max(2, Math.min(8, radianceToBortle(site.rad[currentYear]))));
+        }
+        switchTab('observe');
+      });
+
+      // Calculator
+      const calcPreset = document.getElementById('calcPreset');
+      SITES.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = `${s.name} (~${s.lamps.toLocaleString()} lamps)`;
+        if (s.id === 'ceadir-lunga') opt.selected = true;
+        calcPreset.appendChild(opt);
+      });
+
+      calcPreset.addEventListener('change', () => {
+        const s = SITES.find(x => x.id === calcPreset.value);
+        if (!s) return;
+        document.getElementById('calcLamps').value = Math.min(35000, Math.max(100, s.lamps));
+        document.getElementById('calcScenarioBadge').textContent = s.name;
+        updateCalculator();
+      });
+
+      function formatShortMdl(val) {
+        const abs = Math.abs(val);
+        const sign = val < 0 ? '-' : '';
+        if (abs >= 1e6) return `${sign}${(abs / 1e6).toFixed(2)} M MDL`;
+        if (abs >= 1e3) return `${sign}${Math.round(abs / 1e3).toLocaleString()} k MDL`;
+        return `${sign}${Math.round(abs).toLocaleString()} MDL`;
+      }
+
+      function updateCalculator() {
+        const lamps = Math.max(1, Number(document.getElementById('calcLamps').value) || 2200);
+        const oldW = Number(document.getElementById('calcOldType').value) || 150;
+        const newW = Number(document.getElementById('calcNewWatt').value) || 50;
+        const dimPct = Number(document.getElementById('calcDimming').value) || 0;
+        const hours = Math.max(1, Number(document.getElementById('calcHours').value) || 10.5);
+        const tariff = Math.max(0.1, Number(document.getElementById('calcTariff').value) || 3.96);
+        const unitCost = Math.max(0, Number(document.getElementById('calcRetrofitCost').value) || 2800);
+
+        document.getElementById('calcLampsVal').textContent = lamps.toLocaleString();
+        document.getElementById('calcDimmingVal').textContent = `${dimPct}% reduction`;
+
+        const effNewW = newW * (0.55 + 0.45 * (1 - dimPct / 100));
+        const oldKwh = (lamps * oldW * hours * 365) / 1000;
+        const newKwh = (lamps * effNewW * hours * 365) / 1000;
+        const savedKwh = Math.max(0, oldKwh - newKwh);
+        const pctSaved = oldKwh > 0 ? (savedKwh / oldKwh) * 100 : 0;
+
+        const oldCost = oldKwh * tariff;
+        const newCost = newKwh * tariff;
+        const savedMdl = savedKwh * tariff;
+        const co2Tonnes = (savedKwh * 0.42) / 1000;
+        const trees = Math.round((co2Tonnes * 1000) / 22);
+        const capex = lamps * unitCost;
+        const payback = savedMdl > 0 ? capex / savedMdl : 0;
+        const net10yr = savedMdl * 10 - capex;
+
+        document.getElementById('resMdlSaved').textContent = formatShortMdl(savedMdl);
+        document.getElementById('resPctSaved').textContent = `${pctSaved.toFixed(1)}% cut`;
+        document.getElementById('resKwhSaved').textContent = (savedKwh / 1000).toFixed(1);
+        document.getElementById('resCo2Saved').textContent = `${co2Tonnes.toFixed(1)} t`;
+        document.getElementById('resTrees').textContent = `≈ ${trees.toLocaleString()} trees/yr`;
+        document.getElementById('resPayback').textContent = payback > 0 ? `${payback.toFixed(1)} yrs` : 'N/A';
+        document.getElementById('resCapex').textContent = `Capex: ${(capex / 1e6).toFixed(2)} M MDL`;
+
+        document.getElementById('resOldCost').textContent = `${Math.round(oldCost).toLocaleString()} MDL`;
+        document.getElementById('resOldKwh').textContent = `${(oldKwh / 1000).toFixed(1)} MWh/yr`;
+        document.getElementById('resNewCost').textContent = `${Math.round(newCost).toLocaleString()} MDL`;
+        document.getElementById('resNewKwh').textContent = `${(newKwh / 1000).toFixed(1)} MWh/yr`;
+        document.getElementById('res10YrNet').textContent = formatShortMdl(net10yr);
+
+        renderCalcChart(oldKwh / 1000, newKwh / 1000);
+      }
+
+      function renderCalcChart(oldMwh, newMwh) {
+        const ctx = document.getElementById('calcChart').getContext('2d');
+        const values = [Number(oldMwh.toFixed(1)), Number(newMwh.toFixed(1)), Number(Math.max(0, oldMwh - newMwh).toFixed(1))];
+        if (calcChart) {
+          calcChart.data.datasets[0].data = values;
+          calcChart.update();
+          return;
+        }
+        calcChart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: ['Baseline', 'Shielded LED + Dimming', 'Energy Saved'],
+            datasets: [{
+              data: values,
+              backgroundColor: ['rgba(244, 63, 94, 0.72)', 'rgba(245, 158, 11, 0.75)', 'rgba(16, 185, 129, 0.8)'],
+              borderRadius: 8
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: '#94a3b8', font: { size: 11 } }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+            }
+          }
+        });
+      }
+
+      ['calcLamps', 'calcOldType', 'calcNewWatt', 'calcDimming', 'calcHours', 'calcTariff', 'calcRetrofitCost'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateCalculator);
+        document.getElementById(id).addEventListener('change', updateCalculator);
+      });
+
+      // Rankings
+      function renderRankings() {
+        document.getElementById('rankYearHeader').textContent = currentYear;
+        const filter = document.getElementById('rankFilter').value;
+        const sort = document.getElementById('rankSort').value;
+
+        let list = SITES.slice();
+        if (filter === 'gagauzia') list = list.filter(s => s.group === 'gagauzia');
+        if (filter === 'reserves') list = list.filter(s => s.group === 'reserves');
+
+        if (sort === 'darkest') list.sort((a, b) => a.rad[currentYear] - b.rad[currentYear]);
+        else if (sort === 'brightest') list.sort((a, b) => b.rad[currentYear] - a.rad[currentYear]);
+        else list.sort((a, b) => growthPct(b) - growthPct(a));
+
+        const tbody = document.getElementById('rankingsBody');
+        tbody.innerHTML = '';
+        list.forEach((site, idx) => {
+          const r = site.rad[currentYear];
+          const b = radianceToBortle(r);
+          const color = bortleColor(b);
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-white/[0.03] transition cursor-pointer';
+          tr.innerHTML = `
+            <td class="px-4 py-3 text-slate-500">${idx + 1}</td>
+            <td class="px-4 py-3 font-medium text-white">${escapeHtml(site.name)}</td>
+            <td class="px-4 py-3 text-slate-400">${escapeHtml(site.region)}</td>
+            <td class="px-4 py-3"><span class="rounded-full px-2 py-0.5 text-[11px] font-medium" style="background:${color}1a; color:${color};">Class ${b}</span></td>
+            <td class="px-4 py-3 text-amber-200">${r.toFixed(2)} nW/cm²·sr</td>
+            <td class="px-4 py-3 text-rose-300">+${growthPct(site)}%</td>
+            <td class="px-4 py-3 text-slate-400">${milkyWayText(b)}</td>
+            <td class="px-4 py-3 text-right text-slate-300">→</td>
+          `;
+          tr.addEventListener('click', () => {
+            selectedSiteId = site.id;
+            switchTab('map');
+            updateInspector(site);
+            renderMap();
+            setTimeout(() => map.flyTo([site.lat, site.lng], 9, { duration: 0.7 }), 80);
+          });
+          tbody.appendChild(tr);
+        });
+      }
+
+      document.getElementById('rankFilter').addEventListener('change', renderRankings);
+      document.getElementById('rankSort').addEventListener('change', renderRankings);
+
+      // Observations
+      function setDefaultDate() {
+        document.getElementById('obsDate').value = new Date().toISOString().split('T')[0];
+      }
+
+      function renderObsList() {
+        const container = document.getElementById('obsList');
+        container.innerHTML = '';
+        if (userObs.length === 0) {
+          container.innerHTML = `<div class="rounded-xl border border-dashed border-white/10 p-6 text-center text-slate-500">No observations recorded yet. Add your real night-sky readings here when ready.</div>`;
+          return;
+        }
+        userObs.slice().reverse().forEach(obs => {
+          const card = document.createElement('div');
+          card.className = 'flex items-start justify-between gap-3 subtle-box p-3.5';
+          card.innerHTML = `
+            <div class="space-y-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-medium text-cyan-300">${escapeHtml(obs.location)}</span>
+                <span class="rounded-full bg-cyan-500/15 px-2 py-0.5 text-[10px] text-cyan-200">Bortle ${obs.bortle}</span>
+                <span class="text-[11px] text-slate-500">${escapeHtml(obs.date)}</span>
+              </div>
+              <div class="text-[11px] text-slate-500">${obs.lat.toFixed(4)}°N, ${obs.lng.toFixed(4)}°E</div>
+              ${obs.notes ? `<p class="text-slate-300">${escapeHtml(obs.notes)}</p>` : ''}
+            </div>
+            <div class="flex shrink-0 gap-1.5">
+              <button type="button" data-action="locate" class="rounded-md border border-white/10 px-2 py-1 text-[11px] text-slate-300 hover:border-white/30">Map</button>
+              <button type="button" data-action="delete" class="rounded-md border border-white/10 px-2 py-1 text-[11px] text-rose-300 hover:border-rose-400/50">Remove</button>
+            </div>
+          `;
+          card.querySelector('[data-action="locate"]').addEventListener('click', () => {
+            switchTab('map');
+            setTimeout(() => map.flyTo([obs.lat, obs.lng], 10, { duration: 0.7 }), 80);
+          });
+          card.querySelector('[data-action="delete"]').addEventListener('click', () => {
+            userObs = userObs.filter(x => x.id !== obs.id);
+            saveObs();
+            renderObsList();
+            renderMap();
+            showToast('Observation removed.');
+          });
+          container.appendChild(card);
+        });
+      }
+
+      document.getElementById('obsForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const location = document.getElementById('obsLocation').value.trim();
+        const lat = Number(document.getElementById('obsLat').value);
+        const lng = Number(document.getElementById('obsLng').value);
+        const bortle = Number(document.getElementById('obsBortle').value);
+        const date = document.getElementById('obsDate').value;
+        const notes = document.getElementById('obsNotes').value.trim();
+        if (!location || Number.isNaN(lat) || Number.isNaN(lng)) {
+          showToast('Enter a valid site name and coordinates.');
+          return;
+        }
+        userObs.push({ id: 'obs_' + Date.now(), location, lat, lng, bortle, date, notes });
+        saveObs();
+        document.getElementById('obsNotes').value = '';
+        renderObsList();
+        renderMap();
+        showToast(`Logged "${location}" (Bortle ${bortle}).`);
+      });
+
+      document.getElementById('btnExportJson').addEventListener('click', () => {
+        if (userObs.length === 0) {
+          showToast('No observations to export yet.');
+          return;
+        }
+        const blob = new Blob([JSON.stringify(userObs, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'darksky_moldova_observations.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Exported JSON.');
+      });
+
+      document.getElementById('btnClearObs').addEventListener('click', () => {
+        userObs = [];
+        saveObs();
+        renderObsList();
+        renderMap();
+        showToast('Logs cleared.');
+      });
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      loadObs();
+      setDefaultDate();
+      updateInspector(SITES.find(s => s.id === selectedSiteId) || SITES[0]);
+      renderMap();
+      updateCalculator();
+      renderRankings();
+      renderObsList();
+    })();
+  </script>
+</body>
+</html>
